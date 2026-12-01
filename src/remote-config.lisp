@@ -113,18 +113,95 @@ unknowable."
   entries)
 
 (defvar *blackboard* :unread
-  "Cached :BLACKBOARD target, or :UNREAD before the first read.")
+  "Cached :BLACKBOARD plist as the file gives it, or :UNREAD before the
+first read. The environment is applied to a fresh copy on every call.")
+
+(defvar *blackboard-env* :unset
+  "Environment the :BLACKBOARD overrides are read from, or :UNSET to
+consult the real one with SB-EXT:POSIX-GETENV. Tests bind a plist of
+:HOST :PORT :ROLE strings; a missing key or NIL means unset, exactly as
+an empty variable does.")
+
+(defun %bad-blackboard-override (name why)
+  (error 'config-error :detail (format nil "~A ~A" name why)))
+
+(defun %blackboard-override (key name)
+  "The override NAME names, or NIL when unset. An empty string is unset;
+a non-string can only come from a test binding and is an error too."
+  (let ((value (if (eq *blackboard-env* :unset)
+                   (sb-ext:posix-getenv name)
+                   (getf *blackboard-env* key))))
+    (cond ((null value) nil)
+          ((not (stringp value))
+           (%bad-blackboard-override name "must be a string"))
+          ((zerop (length value)) nil)
+          (t value))))
+
+(defun %blackboard-name (name value)
+  "VALUE as a host or role: no whitespace, no control characters. NAME
+is the variable, for the report."
+  (unless (every (lambda (c)
+                   (and (> (char-code c) 32)
+                        (/= (char-code c) 127)))
+                 value)
+    (%bad-blackboard-override
+     name "must not contain whitespace or control characters"))
+  value)
+
+(defun %blackboard-port (value)
+  "VALUE as a port number: decimal digits only, 1 to 65535."
+  (let ((port (and (plusp (length value))
+                   (every #'digit-char-p value)
+                   (parse-integer value))))
+    (unless (and port (<= 1 port 65535))
+      (%bad-blackboard-override
+       "CL_MCP_BLACKBOARD_PORT"
+       "must be a decimal number from 1 to 65535"))
+    port))
+
+(defun %blackboard-set-key (plist key value)
+  "PLIST, fresh, with KEY bound to VALUE; appended when KEY is absent."
+  (if (member key plist)
+      (loop for (k v) on plist by #'cddr
+            append (list k (if (eq k key) value v)))
+      (append plist (list key value))))
+
+(defun %blackboard-with-env (file)
+  "FILE's :BLACKBOARD plist with the environment's overrides applied, as
+a fresh list; FILE is never mutated. Signals CONFIG-ERROR when an
+override is malformed: falling back to the file would connect a session
+to the wrong service."
+  (let ((plist (copy-list file))
+        (host (%blackboard-override :host "CL_MCP_BLACKBOARD_HOST"))
+        (port (%blackboard-override :port "CL_MCP_BLACKBOARD_PORT"))
+        (role (%blackboard-override :role "CL_MCP_BLACKBOARD_ROLE")))
+    (when host
+      (setf plist (%blackboard-set-key
+                   plist :host
+                   (%blackboard-name "CL_MCP_BLACKBOARD_HOST" host))))
+    (when port
+      (setf plist (%blackboard-set-key plist :port
+                                       (%blackboard-port port))))
+    (when role
+      (setf plist (%blackboard-set-key
+                   plist :role
+                   (%blackboard-name "CL_MCP_BLACKBOARD_ROLE" role))))
+    plist))
 
 (defun blackboard-target ()
   "The :BLACKBOARD plist from the config file, or NIL. A plist of :host
 :port :role and optionally :instance :connect-timeout :request-timeout,
 which BLACKBOARD.MCP:REGISTER-BLACKBOARD-TOOLS takes. NIL means the
 blackboard tools are not registered and that system is never loaded.
-The environment does not override this key: it names a service, not a
-permission."
+
+CL_MCP_BLACKBOARD_HOST, CL_MCP_BLACKBOARD_PORT and CL_MCP_BLACKBOARD_ROLE
+replace :host, :port and :role; an empty value means unset, and a
+malformed one signals CONFIG-ERROR. They apply only when the file names
+a :blackboard target. See docs/how-to/blackboard.md."
   (when (eq *blackboard* :unread)
     (setf *blackboard* (getf (%read-form *config-path*) :blackboard)))
-  *blackboard*)
+  (when *blackboard*
+    (%blackboard-with-env *blackboard*)))
 
 (defun reload-config ()
   "Re-read the allowlist. The environment REPLACES the file. The
