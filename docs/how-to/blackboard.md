@@ -38,6 +38,32 @@ so a new operator on the service needs no change here.
    `:connect-timeout` and `:request-timeout` are optional. Omit the key
    and nothing is loaded and nothing is registered.
 
+### Per-session overrides
+
+A client's environment reaches this server, so these variables give one
+session a different target than the rest of the host's sessions:
+
+| Variable | Replaces |
+|----------|----------|
+| `CL_MCP_BLACKBOARD_HOST` | `:host` |
+| `CL_MCP_BLACKBOARD_PORT` | `:port` |
+| `CL_MCP_BLACKBOARD_ROLE` | `:role` |
+
+An empty value means "not set", so overriding one key leaves the other
+two as the file has them. A value that will not parse — a port that is
+not decimal digits from 1 to 65535, a host or role holding whitespace
+or a control character — is not ignored and does not fall back to the
+file: it fails at startup, so the server logs one line and registers no
+blackboard tools rather than connect to the wrong service.
+
+The file's `:blackboard` key is still the switch: with no key there is
+no target, whatever the environment says. Every other key of the plist
+is kept as written.
+
+```bash
+CL_MCP_BLACKBOARD_HOST=100.64.0.10 claude
+```
+
 2. Put the registry in the server's environment in your client's MCP
    configuration. For Claude Code:
 

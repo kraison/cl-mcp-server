@@ -3,16 +3,24 @@
 
 (in-package #:cl-mcp-server-tests)
 
+;; SB-POSIX is not loaded by the test system on its own; SETENV is used
+;; below, so the package must exist when the reader reaches that form.
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (require :sb-posix))
+
 (def-suite remote-config-tests
   :description "Allowlist file and environment precedence"
   :in cl-mcp-server-tests)
 
 (in-suite remote-config-tests)
 
-(defmacro with-config ((&key file env) &body body)
+(defmacro with-config ((&key file env (bb-env nil)) &body body)
   "Run BODY with a temporary config FILE and environment override ENV.
 FILE is written verbatim; NIL means no file exists. ENV is the value of
-CL_MCP_ARMABLE_TARGETS; :unset means the variable is absent."
+CL_MCP_ARMABLE_TARGETS; :unset means the variable is absent. BB-ENV is
+the plist standing in for the blackboard variables
+(CL_MCP_BLACKBOARD_HOST, ...); :unset means consult the real
+environment, and the default NIL means none of them is set."
   `(let* ((dir (merge-pathnames
                 (format nil "cl-mcp-test-~D/" (random 100000))
                 #p"/tmp/"))
@@ -26,7 +34,8 @@ CL_MCP_ARMABLE_TARGETS; :unset means the variable is absent."
                 (write-string ,file s)))
             (let ((cl-mcp-server.remote-config::*config-path* path)
                   (cl-mcp-server.remote-config::*env-override*
-                    ,(if (eq env :unset) nil env)))
+                    ,(if (eq env :unset) nil env))
+                  (cl-mcp-server.remote-config::*blackboard-env* ,bb-env))
               (cl-mcp-server.remote-config:reload-config)
               ,@body))
        (ignore-errors (uiop:delete-directory-tree
@@ -165,3 +174,113 @@ that would silently mean 127.0.0.1"
                  "dev@h:port" "dev@h:-1"))
     (signals cl-mcp-server.remote-config:config-error
       (with-config (:file nil :env env) nil))))
+
+;;; ==========================================================================
+;;; Per-session blackboard overrides (GH #17, #10)
+;;; ==========================================================================
+
+(defparameter +blackboard-file+
+  "(:blackboard (:host \"127.0.0.1\" :port 1 :role \"claude-code\"
+                 :instance \"main\"))")
+
+(defun blackboard-config-error-naming-p (variable thunk)
+  "Did THUNK signal CONFIG-ERROR whose report names VARIABLE?"
+  (handler-case
+      (progn (funcall thunk) nil)
+    (cl-mcp-server.remote-config:config-error (c)
+      (and (search variable (princ-to-string c)) t))))
+
+(test blackboard-env-unset-keeps-the-file-s-target
+  (with-config (:file +blackboard-file+ :bb-env nil)
+    (is (equal '(:host "127.0.0.1" :port 1 :role "claude-code"
+                 :instance "main")
+               (cl-mcp-server.remote-config:blackboard-target)))))
+
+(test blackboard-env-host-replaces-host
+  (with-config (:file +blackboard-file+ :bb-env '(:host "100.64.0.10"))
+    (let ((target (cl-mcp-server.remote-config:blackboard-target)))
+      (is (equal "100.64.0.10" (getf target :host)))
+      (is (= 1 (getf target :port)))
+      (is (equal "claude-code" (getf target :role)))
+      (is (equal "main" (getf target :instance))))))
+
+(test blackboard-env-port-replaces-port
+  (with-config (:file +blackboard-file+ :bb-env '(:port "4021"))
+    (let ((target (cl-mcp-server.remote-config:blackboard-target)))
+      (is (= 4021 (getf target :port)))
+      (is (equal "127.0.0.1" (getf target :host))))))
+
+(test blackboard-env-role-replaces-role
+  (with-config (:file +blackboard-file+ :bb-env '(:role "reviewer"))
+    (is (equal "reviewer"
+               (getf (cl-mcp-server.remote-config:blackboard-target)
+                     :role)))))
+
+(test blackboard-env-empty-strings-are-unset
+  (with-config (:file +blackboard-file+
+                :bb-env '(:host "" :port "" :role ""))
+    (is (equal '(:host "127.0.0.1" :port 1 :role "claude-code"
+                 :instance "main")
+               (cl-mcp-server.remote-config:blackboard-target)))))
+
+(test blackboard-env-without-a-file-key-registers-nothing
+  "The file's key is the switch: no key, no target, whatever the
+environment says."
+  (with-config (:file "(:armable-targets ())"
+                :bb-env '(:host "100.64.0.10" :port "4020"))
+    (is (null (cl-mcp-server.remote-config:blackboard-target)))))
+
+(test blackboard-env-bad-port-is-a-config-error
+  (dolist (port '("abc" "0" "65536" "-1" " 4020" "4020x"))
+    (is-true (blackboard-config-error-naming-p
+              "CL_MCP_BLACKBOARD_PORT"
+              (lambda ()
+                (with-config (:file +blackboard-file+
+                              :bb-env (list :port port))
+                  (cl-mcp-server.remote-config:blackboard-target))))
+             "~S was accepted as a port" port)))
+
+(test blackboard-env-bad-host-is-a-config-error
+  (dolist (host (list "a b" (format nil "a~%b")))
+    (is-true (blackboard-config-error-naming-p
+              "CL_MCP_BLACKBOARD_HOST"
+              (lambda ()
+                (with-config (:file +blackboard-file+
+                              :bb-env (list :host host))
+                  (cl-mcp-server.remote-config:blackboard-target))))
+             "~S was accepted as a host" host)))
+
+(test blackboard-env-bad-role-is-a-config-error
+  (is-true (blackboard-config-error-naming-p
+            "CL_MCP_BLACKBOARD_ROLE"
+            (lambda ()
+              (with-config (:file +blackboard-file+
+                            :bb-env '(:role "a b"))
+                (cl-mcp-server.remote-config:blackboard-target))))))
+
+(test blackboard-env-does-not-mutate-the-file-form
+  (with-config (:file +blackboard-file+ :bb-env '(:host "100.64.0.10"))
+    (is (equal "100.64.0.10"
+               (getf (cl-mcp-server.remote-config:blackboard-target)
+                     :host)))
+    (let ((cl-mcp-server.remote-config::*blackboard-env* nil))
+      (cl-mcp-server.remote-config:reload-config)
+      (is (equal "127.0.0.1"
+                 (getf (cl-mcp-server.remote-config:blackboard-target)
+                       :host))))))
+
+(test blackboard-env-reads-the-real-environment-when-unset
+  (sb-posix:setenv "CL_MCP_BLACKBOARD_HOST" "100.64.0.11" 1)
+  (unwind-protect
+       (with-config (:file +blackboard-file+ :bb-env :unset)
+         (is (equal "100.64.0.11"
+                    (getf (cl-mcp-server.remote-config:blackboard-target)
+                          :host))))
+    (sb-posix:unsetenv "CL_MCP_BLACKBOARD_HOST")))
+
+(test register-blackboard-with-a-bad-override-registers-nothing
+  (with-config (:file +blackboard-file+ :bb-env '(:port "abc"))
+    (let ((loaded-before (asdf:component-loaded-p "blackboard/mcp")))
+      (is (null (cl-mcp-server::%register-blackboard (make-test-server))))
+      (is (eq loaded-before
+              (asdf:component-loaded-p "blackboard/mcp"))))))

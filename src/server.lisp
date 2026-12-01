@@ -38,28 +38,27 @@ older engine from quicklisp's local-projects and fails."
 (defun %register-blackboard (server)
   "Register the blackboard's tools on SERVER when the config file names
 a :blackboard target; log one line to stderr and carry on when the
-system will not load or the registrar signals. Returns the tool names,
-or NIL."
-  (let ((target (cl-mcp-server.remote-config:blackboard-target)))
-    (when target
-      (handler-case
-          (progn
-            (%blackboard-registry)
-            (let ((*standard-output* *error-output*)
-                  (*trace-output* *error-output*))
-              (asdf:load-system "blackboard/mcp"))
-            (multiple-value-bind (pool names)
-                (funcall (%blackboard-symbol "REGISTER-BLACKBOARD-TOOLS")
-                         server target)
-              (setf *blackboard-pool* pool)
-              (pushnew '%close-blackboard sb-ext:*exit-hooks*)
-              names))
-        (error (c)
-          (format *error-output*
-                  "~&cl-mcp-server: blackboard tools not registered: ~A~%"
-                  c)
-          (finish-output *error-output*)
-          nil)))))
+target is malformed, the system will not load, or the registrar
+signals. Returns the tool names, or NIL."
+  (handler-case
+      (let ((target (cl-mcp-server.remote-config:blackboard-target)))
+        (when target
+          (%blackboard-registry)
+          (let ((*standard-output* *error-output*)
+                (*trace-output* *error-output*))
+            (asdf:load-system "blackboard/mcp"))
+          (multiple-value-bind (pool names)
+              (funcall (%blackboard-symbol "REGISTER-BLACKBOARD-TOOLS")
+                       server target)
+            (setf *blackboard-pool* pool)
+            (pushnew '%close-blackboard sb-ext:*exit-hooks*)
+            names)))
+    (error (c)
+      (format *error-output*
+              "~&cl-mcp-server: blackboard tools not registered: ~A~%"
+              c)
+      (finish-output *error-output*)
+      nil)))
 
 (defun start ()
   "Start the CL REPL MCP server. Reads from stdin, writes to stdout."
