@@ -97,7 +97,7 @@ Unlike one-shot code execution, CL-MCP-Server provides a full REPL experience wh
 1. Clone the following repositories to your quicklisp local-projects:
 
 ```bash
-git clone https://github.com/quasi/opsis
+git clone https://github.com/kraison/opsis.git
 git clone https://github.com/quasi/telos
 git clone https://github.com/kraison/cl-mcp.git
 git clone https://github.com/kraison/cl-mcp-server.git
