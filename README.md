@@ -98,7 +98,7 @@ Unlike one-shot code execution, CL-MCP-Server provides a full REPL experience wh
 
 ```bash
 git clone https://github.com/kraison/opsis.git
-git clone https://github.com/quasi/telos
+git clone https://github.com/kraison/telos.git
 git clone https://github.com/kraison/cl-mcp.git
 git clone https://github.com/kraison/cl-mcp-server.git
 ```
