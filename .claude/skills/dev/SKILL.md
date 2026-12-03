@@ -67,6 +67,7 @@ digraph {
 | `cl-mcp-server.asdf-tools` | `src/asdf-tools.lisp` | ASDF/Quicklisp operations |
 | `cl-mcp-server.profiling-tools` | `src/profiling-tools.lisp` | Statistical and deterministic profiling |
 | `cl-mcp-server.telos-tools` | `src/telos-tools.lisp` | Telos intent introspection (graceful degradation; see RULE-007) |
+| `cl-mcp-server` | `src/stdio-guard.lisp` | Process-global guards: stray threads cannot kill the server or write to the protocol pipe |
 | `cl-mcp-server.tools` | `src/tools.lisp` | Registers all 63 tools via `cl-mcp:register-tool` |
 | `cl-mcp-server` | `src/server.lisp` | Entry point: `start` |
 
@@ -153,13 +154,17 @@ Test suites: `error-format-tests`, `session-tests`, `evaluator-tests`, `tools-te
 `introspection-tests`, `asdf-tools-tests`, `profiling-tools-tests`, `paren-tools-tests`,
 `file-tools-tests`, `hyperspec-tests`, `quicklisp-tools-tests`, `telos-tools-tests`,
 `remote-config-tests`, `remote-tests`, `remote-inspect-tests`, `integration-tests`,
-`swank-wire-tests`.
+`transport-isolation-tests`, `swank-wire-tests`.
+
+`transport-isolation-tests` runs the real launcher (`run-server.lisp`) in a
+subprocess: the stdio guards it covers are process-global and cannot be
+exercised in the test image.
 
 ### Three test systems, and why
 
 | System | Depends on | Files |
 |--------|-----------|-------|
-| `cl-mcp-server/tests` | `cl-mcp-server`, `fiveam` | the 15 core files |
+| `cl-mcp-server/tests` | `cl-mcp-server`, `fiveam` | the 16 core files |
 | `cl-mcp-server/tests-telos` | `cl-mcp-server/tests`, `telos` | `telos-fixture`, `telos-tools-tests` |
 | `cl-mcp-server/tests-swank` | `cl-mcp-server/tests`, `swank` | `swank-wire-tests` |
 

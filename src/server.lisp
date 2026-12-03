@@ -60,11 +60,21 @@ signals. Returns the tool names, or NIL."
       (finish-output *error-output*)
       nil)))
 
-(defun start ()
-  "Start the CL REPL MCP server. Reads from stdin, writes to stdout."
+(defun start (&key (input *standard-input*) (output *standard-output*))
+  "Start the CL REPL MCP server. Reads from stdin, writes to stdout.
+
+INPUT and OUTPUT default to the real stdio. Keyword defaults are
+evaluated before the body, so they capture the true pipe before
+INSTALL-PROCESS-GUARDS points the global streams at stderr: the
+transport keeps the client, and stray output goes to stderr."
+  (install-process-guards)
+  ;; SBCL attributes anything EVAL'd here to the file being loaded, this
+  ;; launcher, so who-calls can say "defined in this session" instead.
+  (setf cl-mcp-server.introspection:*session-source-pathname*
+        *load-truename*)
   (let ((server (cl-mcp:make-server :name "cl-mcp-server" :version "0.4.4"))
         (session (make-session)))
     (with-session (session)
       (cl-mcp-server.tools:define-builtin-tools server session)
       (%register-blackboard server)
-      (cl-mcp:run-server server))))
+      (cl-mcp:run-server server :input input :output output))))

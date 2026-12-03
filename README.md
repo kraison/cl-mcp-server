@@ -38,7 +38,7 @@ Unlike one-shot code execution, CL-MCP-Server provides a full REPL experience wh
 - **63 tools**: full-on REPL power for evaluation, introspection, profiling, and more
 - **Rich Error Reporting**: Get concise default errors, with detailed backtraces and condition information on demand
 - **Stream Separation**: Clearly distinguish between return values, printed output, and warnings
-- **Safe Execution**: Server never crashes—all user code errors are caught and reported
+- **Safe Execution**: Errors in evaluated code are caught and reported; guards keep stray threads and output from killing the server or corrupting the protocol stream
 
 ### For Developers
 
@@ -127,9 +127,9 @@ claude mcp add --scope user --transport stdio lisp -- sbcl --script /path/to/cl-
     "cl-mcp-server": {
         "type": "local",
         "enabled": true,
-        "command": ["sbcl", "--script", "/path-to/cl-mcp-server/run-server.lisp"],
-    },
-  },
+        "command": ["sbcl", "--script", "/path-to/cl-mcp-server/run-server.lisp"]
+    }
+  }
 }
 ```
 
@@ -369,6 +369,43 @@ MIT License
 
 ### Unreleased
 
+**Upstream's August fixes, merged** (#18). Six commits from
+[quasi/cl-mcp-server](https://github.com/quasi/cl-mcp-server) that this
+fork lacked, written by Abhijit Rao. Where they met the fork's own work,
+the fork's behaviour stands: `start` still registers the blackboard tools
+and reports version 0.4.4, and the telos suites stay in their own system.
+
+- **Evaluated code can no longer kill the server or corrupt the
+  protocol.** New `src/stdio-guard.lisp` installs process-global guards
+  from `start`. `sbcl --script` implies `--disable-debugger`, whose hook
+  quit the whole process on an unhandled error in any thread;
+  `sb-ext:*invoke-debugger-hook*` now logs to stderr and aborts only the
+  offending thread, resuming via `CONTINUE`, so `(break)` merely logs.
+  Threads read the *global* value of `*standard-output*`, which
+  `--script` left pointed at the pipe; the guards set the global cell
+  with `sb-ext:symbol-global-value`. `start` takes `:input` and
+  `:output`, capturing the real stdio before the redirection. Known gap:
+  code writing straight to `sb-sys:*stdout*` still reaches the protocol
+  stream.
+- **`profile-functions report` returned an empty string**, silently. It
+  captured `*standard-output*`, but `sb-profile:report` writes to
+  `*trace-output*`.
+- **`find-methods` answers the question asked.** With
+  `:include-inherited` it skips the language-level superclasses
+  (`standard-object`, `t`), whose standard protocol buried a two-slot
+  class under 1,205 lines, and says what it skipped. It finalizes a
+  class that was never instantiated instead of signalling
+  `UNBOUND-SLOT`.
+- **`who-calls` collapses duplicate entries** by caller and location,
+  with a call-site count, and marks functions defined in the session
+  instead of attributing them to the launcher.
+- README fixes (a softened "never crashes" claim) and the author's email
+  domain in the `.asd`.
+
+The two transport tests start the real launcher in a subprocess, so on a
+host whose config names a `:blackboard` target they connect to it as any
+new session does.
+
 **Observe mode is retired; `read` is the lowest mode** (#14). Observe was
 meant for metadata queries, but no tool ever sent one, so it permitted
 nothing at all, not even `remote-connect`'s reachability check. Asking for
@@ -550,7 +587,7 @@ often than "when warnings are present" suggests.
 **Protocol Layer Extraction**
 
 - Extracted JSON-RPC, stdio transport, and tool registry into standalone `cl-mcp` library
-- `server.lisp` is now a thin 12-line glue: `cl-mcp:make-server` → `define-builtin-tools` → `cl-mcp:run-server`
+- `server.lisp` is now thin glue: `cl-mcp:make-server` → `define-builtin-tools` → `cl-mcp:run-server`
 - `cl-mcp-server.conditions` re-exports from `cl-mcp.conditions` for backward compatibility
 - No functional changes to tools or REPL behavior
 
@@ -594,11 +631,9 @@ often than "when warnings are present" suggests.
 - Complete reference documentation for all tool categories
 - New how-to guides for code exploration and introspection
 - Expanded user documentation with examples
-- Canon specifications updated for all features
 
 **Infrastructure:**
 - Comprehensive test coverage for all new tools
-- Formal Canon specifications for verification
 - Enhanced error reporting and diagnostics
 
 ### Version 0.1.0 (2026-01-22)
@@ -611,7 +646,6 @@ often than "when warnings are present" suggests.
 - Output stream separation (values, stdout, stderr, warnings)
 - Multiple return values support
 - Comprehensive test suite (95%+ coverage)
-- Canon specification for formal verification
 - User documentation and tutorials
 
 ---

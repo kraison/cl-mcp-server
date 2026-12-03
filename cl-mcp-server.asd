@@ -3,7 +3,7 @@
 
 (asdf:defsystem #:cl-mcp-server
   :description "Model Context Protocol server for Common Lisp evaluation"
-  :author "Abhijit Rao <quasi@quasilabs.com>"
+  :author "Abhijit Rao <quasi@quasilabs.in>"
   :license "MIT"
   :version "0.4.4"
   :serial t
@@ -36,6 +36,7 @@
                  (:file "remote")
                  (:file "remote-inspect")
                  (:file "tools")
+                 (:file "stdio-guard")
                  (:file "server"))))
   :in-order-to ((asdf:test-op (asdf:test-op #:cl-mcp-server/tests))))
 
@@ -60,7 +61,8 @@
                  (:file "remote-config-tests")
                  (:file "remote-tests")
                  (:file "remote-inspect-tests")
-                 (:file "integration-tests"))))
+                 (:file "integration-tests")
+                 (:file "transport-isolation-tests"))))
   ;; Run the named suite, NOT fiveam:run-all-tests. run-all-tests is
   ;; image-global: in a shared REPL it also runs cl-mcp's and any other
   ;; loaded system's suites, so this system's test-op could fail on someone
