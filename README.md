@@ -43,8 +43,6 @@ Agent is already good with file system access. Agent is smart. Agent decides how
 
 Lisp Is Super Power
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-
 ---
 
 ## What is This?
