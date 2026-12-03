@@ -2,6 +2,37 @@
 
 **Model Context Protocol server for Common Lisp code evaluation**
 
+> **This is a fork.** CL-MCP-Server was written by Abhijit Rao
+> ([quasi](https://github.com/quasi), quasiLabs). The original is
+> [quasi/cl-mcp-server](https://github.com/quasi/cl-mcp-server), under the
+> MIT licence, which this fork keeps ([LICENSE](LICENSE)). The fork began
+> at `8a8de10` (2026-07-28), and upstream's commits through `23322aa`
+> (2026-10-29) are merged into it. What the fork adds, 37 tools to 63:
+>
+> - **Live services**: read-only SWANK access to a running Lisp image,
+>   a ledger of every form sent, an object inspector, and an arming gate,
+>   allowlisted outside the session, for redefining code in a service you
+>   own
+> - **Live conditions and restarts**: suspend a signalled condition,
+>   choose a restart, and resume in place
+> - **Runtime inspection**: `inspect-object`, `trace-call`, `macrostep`,
+>   `who-specializes`, `disassemble-function`
+> - **More tools**: read-only Quicklisp introspection, `write-lisp-file`
+>   (validate, write, compile; never leaves a malformed file),
+>   `hyperspec-lookup`, `find-definition-source`,
+>   `describe-generic-function`
+> - **Optional blackboard tools**, registered when the config file names
+>   a target
+> - **Fixes**: return values bounded by length instead of hidden behind
+>   warnings, `test-op` scoped to its own suite and failing when it fails,
+>   the telos and swank suites optional, backtraces that report restarts
+> - The `lisp-repl` and `remote-lisp` skills, and the whole tree within
+>   80 columns
+>
+> The [changelog](#changelog) has the detail. The install steps clone
+> this fork's own `cl-mcp`: its tools report failures through that
+> fork's `isError` support.
+
 CL-MCP-Server is the BEEZ KNEEZ. Gives Claude/Codex SUPERPOWERS.
 
 AI agents evaluate Common Lisp code in a persistent, stateful REPL session over the Model Context Protocol (MCP).
@@ -68,8 +99,8 @@ Unlike one-shot code execution, CL-MCP-Server provides a full REPL experience wh
 ```bash
 git clone https://github.com/quasi/opsis
 git clone https://github.com/quasi/telos
-git clone https://github.com/quasi/cl-mcp.git
-git clone https://github.com/quasi/cl-mcp-server.git
+git clone https://github.com/kraison/cl-mcp.git
+git clone https://github.com/kraison/cl-mcp-server.git
 ```
 
 2. Load dependencies (Quicklisp will install them automatically):
@@ -368,6 +399,13 @@ MIT License
 ## Changelog
 
 ### Unreleased
+
+**The README credits the original author** (#18). A fork notice at the
+top names Abhijit Rao, links
+[quasi/cl-mcp-server](https://github.com/quasi/cl-mcp-server) and lists
+what the fork adds. The install steps clone this fork's `cl-mcp` and
+`cl-mcp-server`, since the tools report failures through the `cl-mcp`
+fork's `isError` support; `opsis` and `telos` still come from quasi.
 
 **Upstream's August fixes, merged** (#18). Six commits from
 [quasi/cl-mcp-server](https://github.com/quasi/cl-mcp-server) that this
