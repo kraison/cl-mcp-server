@@ -215,7 +215,7 @@ See the [Quickstart Guide](docs/quickstart.md) for a complete walkthrough.
 - ✓ **Safety**: Server isolation mitigates against user code from crashing the server
 - ✓ **Stream Capture**: All output streams are captured during evaluation
 - ✓ **Blackboard tools** (optional): one tool per operator of a running
-  [blackboard](https://github.com/kraison/blackboard) service, derived at
+  blackboard service, derived at
   startup when the config file names a target — see
   [How to: Register a blackboard's tools](docs/how-to/blackboard.md)
 

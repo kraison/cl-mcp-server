@@ -1,7 +1,7 @@
 # How to: Register a blackboard's tools
 
 Give every session on this server one MCP tool per operator of a
-running [blackboard](https://github.com/kraison/blackboard) service.
+running blackboard service.
 The tool set is derived from the service's own vocabulary at startup,
 so a new operator on the service needs no change here.
 
