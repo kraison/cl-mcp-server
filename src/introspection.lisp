@@ -195,7 +195,9 @@ at the same location appears repeatedly. Entries are merged and carry a
     (dolist (entry entries)
       (let* ((session-defined (%session-location-p (getf entry :location)))
              (location (unless session-defined (getf entry :location)))
-             (key (list (getf entry :caller) location)))
+             (key (list (getf entry :caller-package)
+                        (getf entry :caller)
+                        location)))
         (unless (gethash key base)
           (setf (gethash key base)
                 (list :caller (getf entry :caller)
@@ -745,12 +747,12 @@ reported so the omission is visible rather than silent."
           (format s "~D method~:P specialized on ~A:~%~%"
                   (length results) class-name)
           (dolist (m results)
-            (write-string (format-method-info m) s))
-          (when omitted-classes
-            (format s "~%Omitted the standard protocol inherited from ~
+            (write-string (format-method-info m) s)))
+        (format s "No methods specialized on ~A~%" class-name))
+    (when omitted-classes
+      (format s "~%Omitted the standard protocol inherited from ~
 ~{~A~^, ~} (use SBCL introspection directly if you need it).~%"
-                    omitted-classes)))
-        (format s "No methods specialized on ~A~%" class-name))))
+              omitted-classes))))
 
 ;;; ==========================================================================
 ;;; Helper: Resolve Symbol from String

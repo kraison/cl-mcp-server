@@ -572,6 +572,29 @@ path as the definition site is misleading, so it is marked instead."
       (is (string= "/project/src/real.lisp"
                    (getf (first entries) :location))))))
 
+(test who-calls-keeps-same-named-callers-in-different-packages
+  "Collapsing duplicates must not merge two distinct callers that share a
+symbol name but live in different packages (#18)."
+  (let ((entries (cl-mcp-server.introspection:%annotate-xref-entries
+                  (list (list :caller "FOO" :caller-package "PKG-A"
+                              :location "/project/src/x.lisp")
+                        (list :caller "FOO" :caller-package "PKG-B"
+                              :location "/project/src/x.lisp")))))
+    (is (= 2 (length entries)))
+    (is (equal '("PKG-A" "PKG-B")
+               (sort (mapcar (lambda (e) (getf e :caller-package)) entries)
+                     #'string<)))))
+
+(test find-methods-reports-omission-when-nothing-else-is-left
+  "A class whose only inherited methods are the skipped standard protocol
+must say so, not answer a bare 'No methods' (RULE-007, #18)."
+  (let ((text (cl-mcp-server.introspection:format-find-methods-results
+               nil 'empty-class
+               :omitted-classes '(standard-object t))))
+    (is (search "No methods" text))
+    (is (search "STANDARD-OBJECT" text)
+        "The skipped superclasses must be named")))
+
 ;; Tool Registration Tests for Phase D
 (test class-info-tool-registered
   "class-info tool is registered"

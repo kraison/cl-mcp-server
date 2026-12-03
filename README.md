@@ -437,6 +437,10 @@ and reports version 0.4.4, and the telos suites stay in their own system.
 - **`who-calls` collapses duplicate entries** by caller and location,
   with a call-site count, and marks functions defined in the session
   instead of attributing them to the launcher.
+- Two defects in that code, found reviewing the merge, are fixed here:
+  `who-calls` merged same-named callers from different packages, and
+  `find-methods` answered a bare "No methods" without naming the
+  protocol it had skipped.
 - README fixes (a softened "never crashes" claim) and the author's email
   domain in the `.asd`.
 
