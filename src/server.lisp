@@ -12,16 +12,20 @@
 (defvar *blackboard-pool* nil
   "The connection pool the registered blackboard tools share, or NIL.")
 
-(defun %blackboard-registry ()
-  "Push the trees BLACKBOARD_ASDF_REGISTRY names onto ASDF's central
-registry, ahead of everything else. Without it the load resolves an
-older engine from quicklisp's local-projects and fails."
-  (let ((registry (uiop:getenv "BLACKBOARD_ASDF_REGISTRY")))
-    (when (and registry (plusp (length registry)))
-      (dolist (dir (reverse (uiop:split-string registry :separator ":")))
-        (when (plusp (length dir))
-          (pushnew (uiop:ensure-directory-pathname dir)
-                   asdf:*central-registry* :test #'equal))))))
+(defun %blackboard-registry
+    (&optional (registry (uiop:getenv "BLACKBOARD_ASDF_REGISTRY")))
+  "Push the trees REGISTRY names onto ASDF's central registry, ahead of
+everything else. Without it the load resolves an older engine from
+quicklisp's local-projects and fails. The trees are separated as the
+system separates a list of paths: colons, or semicolons on Windows."
+  (when (and registry (plusp (length registry)))
+    (dolist (dir (reverse (uiop:split-string
+                           registry
+                           :separator (string
+                                       (uiop:inter-directory-separator)))))
+      (when (plusp (length dir))
+        (pushnew (uiop:ensure-directory-pathname dir)
+                 asdf:*central-registry* :test #'equal)))))
 
 (defun %blackboard-symbol (name)
   (or (find-symbol name "BLACKBOARD.MCP")
