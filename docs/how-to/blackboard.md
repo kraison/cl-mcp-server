@@ -18,8 +18,8 @@ so a new operator on the service needs no change here.
 - The `blackboard` repository and the checkouts it pins (its README,
   "Building and testing", names them), reachable by this server's user.
 - This server started with `BLACKBOARD_ASDF_REGISTRY` in its
-  environment: a colon-separated list of those checkouts, the
-  blackboard's first. Without it the load resolves an older engine from
+  environment: a list of those checkouts, the blackboard's first,
+  separated by colons, or by semicolons on Windows. Without it the load resolves an older engine from
   quicklisp's `local-projects` and fails; the failure is logged and the
   server starts without the tools.
 
@@ -71,6 +71,14 @@ CL_MCP_BLACKBOARD_HOST=100.64.0.10 claude
    claude mcp add cl-mcp -s user \
      -e BLACKBOARD_ASDF_REGISTRY=$HOME/work/blackboard:$HOME/work/vivace-graph:$HOME/work/cl-llm:$HOME/work/cl-mcp \
      -- sbcl --script /path/to/cl-mcp-server/run-server.lisp
+   ```
+
+   On Windows, in PowerShell, with semicolons and the list in quotes:
+
+   ```powershell
+   claude mcp add cl-mcp -s user `
+     -e "BLACKBOARD_ASDF_REGISTRY=$HOME/work/blackboard;$HOME/work/vivace-graph;$HOME/work/cl-llm;$HOME/work/cl-mcp" `
+     -- sbcl --script C:/path/to/cl-mcp-server/run-server.lisp
    ```
 
 3. Start a new session and call `blackboard-status`, then

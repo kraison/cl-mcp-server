@@ -398,6 +398,12 @@ MIT License
 
 ### Unreleased
 
+**The blackboard tools can be loaded on Windows** (#10000).
+`BLACKBOARD_ASDF_REGISTRY` was split at colons, which cut `C:/...` in
+two. It is now split as the system separates a list of paths: colons, or
+semicolons on Windows. See
+[docs/how-to/blackboard.md](docs/how-to/blackboard.md).
+
 **The README credits the original author** (#18). A fork notice at the
 top names Abhijit Rao, links
 [quasi/cl-mcp-server](https://github.com/quasi/cl-mcp-server) and lists

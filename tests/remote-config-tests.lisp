@@ -113,6 +113,20 @@ registered. The environment override does not reach this key."
   (with-config (:file nil :env :unset)
     (is (null (cl-mcp-server.remote-config:blackboard-target)))))
 
+(test blackboard-registry-splits-paths-as-the-system-does
+  "In order and ahead of what was there; a drive letter's colon is part
+of its path (#10000)"
+  (let ((asdf:*central-registry* '(#p"/there/")))
+    (cl-mcp-server::%blackboard-registry
+     #-win32 "/a/one:/a/two/::"
+     #+win32 "C:/a/one;C:/a/two/;;")
+    (is (equal #-win32 '(#p"/a/one/" #p"/a/two/" #p"/there/")
+               #+win32 '(#p"C:/a/one/" #p"C:/a/two/" #p"/there/")
+               asdf:*central-registry*))
+    (cl-mcp-server::%blackboard-registry "")
+    (cl-mcp-server::%blackboard-registry nil)
+    (is (= 3 (length asdf:*central-registry*)))))
+
 ;;; ==========================================================================
 ;;; Pins (GH #12)
 ;;; ==========================================================================
